@@ -37,3 +37,10 @@ export function wrappedShareText(d: WrappedReport): string {
   if (d.top_artists[0]) lines.push(`Top artist: ${d.top_artists[0].artist}`);
   return lines.join("\n");
 }
+
+export function hourPersona(h: number): string {
+  if (h >= 5 && h < 12) return "Morning spinner";
+  if (h >= 12 && h < 17) return "Afternoon listener";
+  if (h >= 17 && h < 22) return "Evening session regular";
+  return "Late-night needle dropper";
+}

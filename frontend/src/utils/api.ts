@@ -302,6 +302,12 @@ export const api = {
     return await fetchJSON(`/api/wrapped${qs({ year: String(year), tz })}`);
   },
 
+  /** A record's cover thumbnail, served from our API so it can be drawn into a canvas. */
+  async recordCover(recordID: string): Promise<Blob | null> {
+    const res = await fetch(`${API_URL}/api/records/${encodeURIComponent(recordID)}/cover`, { credentials: "include" });
+    return res.ok ? await res.blob() : null;
+  },
+
   async logout(): Promise<void> {
     await fetchJSON("/auth/logout", { method: "POST", body: "{}" });
   },

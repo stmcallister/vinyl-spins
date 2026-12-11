@@ -99,6 +99,7 @@ func New(ctx context.Context) (*App, error) {
 		r.Get("/records", a.handleRecords())
 		r.Get("/records/pick", a.handlePickRecord())
 		r.Get("/records/{recordID}", a.handleRecordDetail())
+		r.Get("/records/{recordID}/cover", a.handleRecordCover())
 		r.Post("/records/sync", a.handleRecordsSync())
 		r.Get("/tags", a.handleTags())
 		r.Post("/tags", a.handleCreateTag())

@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type WrappedRecord, type WrappedReport } from "../utils/api";
-import { defaultWrappedYear, isWrappedSeason, plural, wrappedShareText, yearOverYear } from "../utils/wrapped";
+import { ShareImageDialog } from "./ShareImageDialog";
+import { defaultWrappedYear, hourPersona, isWrappedSeason, plural, wrappedShareText, yearOverYear } from "../utils/wrapped";
 
 function navigate(to: string) {
   window.location.hash = to.startsWith("#") ? to : `#${to}`;
@@ -38,12 +39,6 @@ function formatDay(iso: string): string {
   return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 }
 
-function hourPersona(h: number): string {
-  if (h >= 5 && h < 12) return "Morning spinner";
-  if (h >= 12 && h < 17) return "Afternoon listener";
-  if (h >= 17 && h < 22) return "Evening session regular";
-  return "Late-night needle dropper";
-}
 
 // ── Building blocks ─────────────────────────────────────────────────────────
 
@@ -330,7 +325,7 @@ function MomentsCard({ d }: { d: WrappedReport }) {
   );
 }
 
-function OutroCard({ d }: { d: WrappedReport }) {
+function OutroCard({ d, onCreateImage }: { d: WrappedReport; onCreateImage: () => void }) {
   const [status, setStatus] = useState<string | null>(null);
   async function share() {
     const text = wrappedShareText(d);
@@ -353,9 +348,16 @@ function OutroCard({ d }: { d: WrappedReport }) {
         <button
           type="button"
           className="rounded-full bg-white px-5 py-2 text-sm font-bold text-zinc-900 hover:bg-zinc-100"
+          onClick={onCreateImage}
+        >
+          Share image
+        </button>
+        <button
+          type="button"
+          className="rounded-full border border-white/40 px-5 py-2 text-sm font-semibold text-white hover:bg-white/10"
           onClick={share}
         >
-          Share my year
+          Share as text
         </button>
         {status ? <span className="text-sm text-white/80">{status}</span> : null}
       </div>
@@ -396,12 +398,26 @@ export function WrappedPage(props: { year: number }) {
     queryFn: () => api.wrapped(props.year, tz),
   });
   const d = q.data;
+  const [imageOpen, setImageOpen] = useState(false);
+  const closeImage = useCallback(() => setImageOpen(false), []);
+  const hasSpins = !!d && d.total_spins > 0;
 
   return (
     <div className="mt-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{props.year} Wrapped</h1>
-        {d ? <YearPicker year={props.year} years={d.available_years} /> : null}
+        <div className="flex flex-wrap items-center gap-3">
+          {d ? <YearPicker year={props.year} years={d.available_years} /> : null}
+          {hasSpins ? (
+            <button
+              type="button"
+              className="rounded-full bg-red-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-red-500"
+              onClick={() => setImageOpen(true)}
+            >
+              Share image
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {q.isLoading ? (
@@ -430,9 +446,10 @@ export function WrappedPage(props: { year: number }) {
           <RhythmCard d={d} />
           <DecadesCard d={d} />
           <MomentsCard d={d} />
-          <OutroCard d={d} />
+          <OutroCard d={d} onCreateImage={() => setImageOpen(true)} />
         </>
       ) : null}
+      {imageOpen && d ? <ShareImageDialog report={d} onClose={closeImage} /> : null}
     </div>
   );
 }

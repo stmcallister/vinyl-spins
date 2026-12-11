@@ -138,7 +138,7 @@ describe("WrappedPage", () => {
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     renderPage(2026);
 
-    await user.click(await screen.findByRole("button", { name: "Share my year" }));
+    await user.click(await screen.findByRole("button", { name: "Share as text" }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("Top record: Joni Mitchell — Blue"));
     expect(await screen.findByText("Copied to clipboard")).toBeInTheDocument();
   });
