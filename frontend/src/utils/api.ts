@@ -42,6 +42,39 @@ type ImportOggerPlaylogResponse = {
   timezone: string;
 };
 
+export type WrappedRecord = {
+  id: string;
+  title: string;
+  artist: string;
+  year?: number;
+  thumb_url?: string;
+  spin_count: number;
+};
+
+export type WrappedReport = {
+  year: number;
+  timezone: string;
+  available_years: number[];
+  total_spins: number;
+  previous_year_spins: number;
+  unique_records: number;
+  unique_artists: number;
+  collection_size: number;
+  coverage_pct: number;
+  active_days: number;
+  longest_streak_days: number;
+  new_to_rotation: number;
+  busiest_day?: { date: string; spin_count: number };
+  first_spin?: { spun_at: string; record: WrappedRecord };
+  top_records: WrappedRecord[];
+  top_artists: Array<{ artist: string; spin_count: number; record_count: number }>;
+  top_labels: Array<{ label: string; spin_count: number }>;
+  by_decade: Array<{ decade: number; spin_count: number }>;
+  by_month: number[];
+  by_weekday: number[];
+  by_hour: number[];
+};
+
 export const api = {
   async healthz(): Promise<string> {
     const res = await fetch(`${API_URL}/healthz`);
@@ -263,6 +296,10 @@ export const api = {
     by_format: Array<{ format: string; count: number }>;
   }> {
     return await fetchJSON("/api/collection-report");
+  },
+
+  async wrapped(year: number, tz?: string): Promise<WrappedReport> {
+    return await fetchJSON(`/api/wrapped${qs({ year: String(year), tz })}`);
   },
 
   async logout(): Promise<void> {

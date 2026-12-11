@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../utils/api";
 import { ReportsPage } from "./ReportsPage";
+import { WrappedBanner, WrappedPage } from "./WrappedPage";
+import { wrappedYearFromPath } from "../utils/wrapped";
 
 function useDarkMode(): [boolean, () => void] {
   const [dark, setDark] = useState<boolean>(() => {
@@ -249,6 +251,9 @@ export function App() {
       <NavLink active={path === "/reports"} onClick={() => navigate("/reports")}>
         Reports
       </NavLink>
+      <NavLink active={path === "/wrapped" || path.startsWith("/wrapped/")} onClick={() => navigate("/wrapped")}>
+        Wrapped
+      </NavLink>
       <NavLink active={path === "/import"} onClick={() => navigate("/import")}>
         Import
       </NavLink>
@@ -349,6 +354,7 @@ export function App() {
           <ApiHealthPage apiUrl={apiUrl} />
         ) : me.isSuccess ? (
           <>
+            {path === "/" ? <WrappedBanner /> : null}
             <AppAuthed
               path={path}
               currentUserID={me.data.user_id}
@@ -811,6 +817,10 @@ function AppAuthed(props: {
 
   if (props.path === "/reports") {
     return <ReportsPage />;
+  }
+
+  if (props.path === "/wrapped" || props.path.startsWith("/wrapped/")) {
+    return <WrappedPage year={wrappedYearFromPath(props.path)} />;
   }
 
   if (props.path === "/tags") {

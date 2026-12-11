@@ -118,6 +118,7 @@ func New(ctx context.Context) (*App, error) {
 
 		r.Get("/reports", a.handleReports())
 		r.Get("/collection-report", a.handleCollectionReport())
+		r.Get("/wrapped", a.handleWrapped())
 
 		// Imports
 		r.Post("/import/ogger-playlog", a.handleImportOggerPlaylog())
