@@ -53,6 +53,30 @@ Then open:
 - UI: `http://localhost:5173`
 - API: `http://localhost:8080`
 
+## Tests
+
+Backend:
+
+```bash
+cd backend && go test ./...
+```
+
+Database tests (account deletion) are skipped unless `TEST_DATABASE_URL` points at a
+disposable Postgres database. Migrations are run against it automatically:
+
+```bash
+TEST_DATABASE_URL='postgres://user:pass@127.0.0.1:5432/vs_test?sslmode=disable' go test ./...
+```
+
+Frontend (Vitest + React Testing Library):
+
+```bash
+cd frontend && pnpm test        # or: pnpm test:watch
+```
+
+CI runs both on every push and pull request (`.github/workflows/test.yml`), with a
+Postgres service so the database tests run there too.
+
 ## Notes
 - OAuth access tokens/secrets are encrypted at rest using `APP_ENC_KEY` (AES-GCM).
 - This repo uses `github.com/stmcallister/go-discogs` (via a Go workspace).

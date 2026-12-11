@@ -423,7 +423,7 @@ function LandingCheck(props: { ok: boolean }) {
   );
 }
 
-function LandingPage(props: { discogsStartHref: string }) {
+export function LandingPage(props: { discogsStartHref: string }) {
   const card = "rounded-lg border border-zinc-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.04]";
   return (
     <div className="space-y-10 pb-8">
@@ -530,7 +530,7 @@ function LandingPage(props: { discogsStartHref: string }) {
   );
 }
 
-function DeleteAccountSection(props: { discogsUsername: string }) {
+export function DeleteAccountSection(props: { discogsUsername: string }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
