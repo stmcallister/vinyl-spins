@@ -1,10 +1,9 @@
 import type { WrappedReport } from "./api";
 import { hourPersona, plural, yearOverYear } from "./wrapped";
 
-// Renders a 1080×1920 (9:16 story-sized) share image for a Wrapped report.
+// Renders a share image for a Wrapped report, as a 4:5 feed post or a 9:16 story.
 
 export const IMAGE_WIDTH = 1080;
-export const IMAGE_HEIGHT = 1920;
 export const CREDIT = "Data presented by www.vinyl-spins.com";
 
 const FONT = `system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
@@ -148,13 +147,60 @@ function argmax(xs: number[]): number {
   return xs.reduce((best, x, i) => (x > xs[best] ? i : best), 0);
 }
 
+type Layout = {
+  height: number;
+  record: { cy: number; r: number };
+  header: { kickerY: number; kickerSize: number; titleY: number; titleSize: number };
+  total: { y: number; maxSize: number; labelY: number; labelSize: number };
+  tags: { y: number; size: number };
+  top: { y: number; cover: number; kicker: number; titleY: number; titleSize: number; lineHeight: number; artistSize: number; pillGap: number; pillSize: number };
+  lists: { gap: number; kickerSize: number; rows: number; artistFirst: number; artistStep: number; artistSize: number; recordFirst: number; recordStep: number; recordCover: number; recordTitle: number; recordArtist: number };
+  stats: { dividerY: number; y: number; valueSize: number; labelSize: number };
+  credit: { size: number; fromBottom: number };
+};
+
+/** 9:16, for stories (Instagram, TikTok, Snapchat). */
+const STORY: Layout = {
+  height: 1920,
+  record: { cy: 300, r: 400 },
+  header: { kickerY: 150, kickerSize: 30, titleY: 232, titleSize: 76 },
+  total: { y: 580, maxSize: 280, labelY: 650, labelSize: 46 },
+  tags: { y: 728, size: 30 },
+  top: { y: 810, cover: 300, kicker: 44, titleY: 118, titleSize: 58, lineHeight: 64, artistSize: 38, pillGap: 80, pillSize: 30 },
+  lists: { gap: 90, kickerSize: 28, rows: 5, artistFirst: 74, artistStep: 66, artistSize: 40, recordFirst: 34, recordStep: 82, recordCover: 64, recordTitle: 32, recordArtist: 26 },
+  stats: { dividerY: 1570, y: 1690, valueSize: 80, labelSize: 30 },
+  credit: { size: 30, fromBottom: 68 },
+};
+
+/** 4:5, the tallest image Instagram shows uncropped in the feed. */
+const POST: Layout = {
+  height: 1350,
+  record: { cy: 200, r: 290 },
+  header: { kickerY: 100, kickerSize: 26, titleY: 170, titleSize: 62 },
+  total: { y: 375, maxSize: 200, labelY: 432, labelSize: 40 },
+  tags: { y: 497, size: 26 },
+  top: { y: 560, cover: 240, kicker: 36, titleY: 92, titleSize: 46, lineHeight: 52, artistSize: 32, pillGap: 62, pillSize: 26 },
+  lists: { gap: 90, kickerSize: 24, rows: 4, artistFirst: 62, artistStep: 54, artistSize: 34, recordFirst: 26, recordStep: 70, recordCover: 54, recordTitle: 28, recordArtist: 22 },
+  stats: { dividerY: 1160, y: 1225, valueSize: 60, labelSize: 26 },
+  credit: { size: 26, fromBottom: 34 },
+};
+
+export type ImageFormat = "post" | "story";
+export const IMAGE_FORMATS: Record<ImageFormat, { width: number; height: number; label: string }> = {
+  post: { width: IMAGE_WIDTH, height: POST.height, label: "Feed post (4:5)" },
+  story: { width: IMAGE_WIDTH, height: STORY.height, label: "Story (9:16)" },
+};
+const LAYOUTS: Record<ImageFormat, Layout> = { post: POST, story: STORY };
+
 /** Draws the image. `covers` holds art for top_records by index (null = placeholder). */
-export function drawWrappedImage(ctx: Ctx, d: WrappedReport, covers: Cover[]) {
+export function drawWrappedImage(ctx: Ctx, d: WrappedReport, covers: Cover[], format: ImageFormat = "story") {
+  const L = LAYOUTS[format];
   const W = IMAGE_WIDTH;
-  const H = IMAGE_HEIGHT;
+  const H = L.height;
   const white = "#fff";
   const soft = "rgba(255,255,255,0.78)";
   const faint = "rgba(255,255,255,0.58)";
+  const fit = (s: string, w: number) => ellipsize(s, w, (t) => ctx.measureText(t).width);
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
 
@@ -166,82 +212,82 @@ export function drawWrappedImage(ctx: Ctx, d: WrappedReport, covers: Cover[]) {
   bg.addColorStop(1, "#0c0a09");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
-  const glow = ctx.createRadialGradient(W - 120, 300, 40, W - 120, 300, 760);
+  const glow = ctx.createRadialGradient(W - 120, L.record.cy, 40, W - 120, L.record.cy, L.record.r * 1.9);
   glow.addColorStop(0, "rgba(251,146,60,0.55)");
   glow.addColorStop(1, "rgba(251,146,60,0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
-  vinyl(ctx, W - 70, 300, 400);
+  vinyl(ctx, W - 70, L.record.cy, L.record.r);
 
   // Header
-  text(ctx, "VINYL SPINS", PAD, 150, 800, 30, soft, 8);
-  text(ctx, `${d.year} Wrapped`, PAD, 232, 900, 76, white, -1);
+  const hd = L.header;
+  text(ctx, "VINYL SPINS", PAD, hd.kickerY, 800, hd.kickerSize, soft, hd.kickerSize * 0.27);
+  text(ctx, `${d.year} Wrapped`, PAD, hd.titleY, 900, hd.titleSize, white, -1);
 
   // Total spins
+  const tt = L.total;
   const total = d.total_spins.toLocaleString();
-  font(ctx, 900, 280, -8);
-  const totalSize = Math.min(280, (280 * (W - PAD * 2 - 120)) / ctx.measureText(total).width);
-  text(ctx, total, PAD - 8, 580, 900, totalSize, white, -8);
-  text(ctx, d.total_spins === 1 ? "spin this year" : "spins this year", PAD, 650, 700, 46, white);
+  font(ctx, 900, tt.maxSize, -8);
+  const totalSize = Math.min(tt.maxSize, (tt.maxSize * (W - PAD * 2 - 120)) / ctx.measureText(total).width);
+  text(ctx, total, PAD - 8, tt.y, 900, totalSize, white, -tt.maxSize / 35);
+  text(ctx, d.total_spins === 1 ? "spin this year" : "spins this year", PAD, tt.labelY, 700, tt.labelSize, white);
   const yoy = yearOverYear(d.total_spins, d.previous_year_spins, d.year - 1);
   let tagX = PAD;
-  if (yoy) tagX += pill(ctx, yoy, tagX, 728, 30) + 16;
-  const decade = decadeLabel(d);
-  font(ctx, 600, 32);
-  const persona = [hourPersona(argmax(d.by_hour)), decade].filter(Boolean).join(" · ");
-  text(ctx, ellipsize(persona, W - PAD - tagX, (s) => ctx.measureText(s).width), tagX, 728, 600, 32, soft);
+  if (yoy) tagX += pill(ctx, yoy, tagX, L.tags.y, L.tags.size) + 16;
+  const persona = [hourPersona(argmax(d.by_hour)), decadeLabel(d)].filter(Boolean).join(" · ");
+  font(ctx, 600, L.tags.size + 2);
+  text(ctx, fit(persona, W - PAD - tagX), tagX, L.tags.y, 600, L.tags.size + 2, soft);
 
   // #1 record
+  const tp = L.top;
   const top = d.top_records[0];
-  const blockY = 810;
   if (top) {
-    const size = 300;
-    cover(ctx, covers[0] ?? null, PAD, blockY, size, 18);
-    const tx = PAD + size + 48;
+    cover(ctx, covers[0] ?? null, PAD, tp.y, tp.cover, 18);
+    const tx = PAD + tp.cover + 48;
     const tw = W - PAD - tx;
-    text(ctx, "#1 RECORD", tx, blockY + 44, 800, 28, faint, 6);
-    font(ctx, 900, 58, -1);
-    const lines = wrapLines(top.title, tw, 3, (s) => ctx.measureText(s).width);
-    let y = blockY + 118;
+    text(ctx, "#1 RECORD", tx, tp.y + tp.kicker, 800, L.lists.kickerSize, faint, L.lists.kickerSize * 0.22);
+    font(ctx, 900, tp.titleSize, -1);
+    const lines = wrapLines(top.title, tw, format === "post" ? 2 : 3, (s) => ctx.measureText(s).width);
+    let y = tp.y + tp.titleY;
     for (const l of lines) {
-      text(ctx, l, tx, y, 900, 58, white, -1);
-      y += 64;
+      text(ctx, l, tx, y, 900, tp.titleSize, white, -1);
+      y += tp.lineHeight;
     }
-    font(ctx, 500, 38);
-    text(ctx, ellipsize(top.artist, tw, (s) => ctx.measureText(s).width), tx, y + 2, 500, 38, soft);
-    pill(ctx, plural(top.spin_count, "spin"), tx, y + 82, 30);
+    font(ctx, 500, tp.artistSize);
+    text(ctx, fit(top.artist, tw), tx, y + 2, 500, tp.artistSize, soft);
+    pill(ctx, plural(top.spin_count, "spin"), tx, y + tp.pillGap, tp.pillSize);
   }
 
-  // Lists: top artists (left) and records 2–5 (right)
-  const listY = blockY + 300 + 90;
+  // Lists: top artists (left) and the next records (right)
+  const ls = L.lists;
+  const listY = tp.y + tp.cover + ls.gap;
   const colW = (W - PAD * 2 - 60) / 2;
   const rightX = PAD + colW + 60;
-  text(ctx, "TOP ARTISTS", PAD, listY, 800, 28, faint, 6);
-  text(ctx, "TOP RECORDS", rightX, listY, 800, 28, faint, 6);
-  d.top_artists.slice(0, 5).forEach((a, i) => {
-    const y = listY + 74 + i * 66;
-    text(ctx, String(i + 1), PAD, y, 900, 40, faint);
-    font(ctx, 700, 40);
-    text(ctx, ellipsize(a.artist, colW - 60, (s) => ctx.measureText(s).width), PAD + 52, y, 700, 40, white);
+  text(ctx, "TOP ARTISTS", PAD, listY, 800, ls.kickerSize, faint, ls.kickerSize * 0.22);
+  text(ctx, "TOP RECORDS", rightX, listY, 800, ls.kickerSize, faint, ls.kickerSize * 0.22);
+  d.top_artists.slice(0, ls.rows).forEach((a, i) => {
+    const y = listY + ls.artistFirst + i * ls.artistStep;
+    text(ctx, String(i + 1), PAD, y, 900, ls.artistSize, faint);
+    font(ctx, 700, ls.artistSize);
+    text(ctx, fit(a.artist, colW - ls.artistSize * 1.5), PAD + ls.artistSize * 1.3, y, 700, ls.artistSize, white);
   });
-  d.top_records.slice(1, 5).forEach((r, i) => {
-    const y = listY + 34 + i * 82;
-    const s = 64;
+  d.top_records.slice(1, ls.rows).forEach((r, i) => {
+    const y = listY + ls.recordFirst + i * ls.recordStep;
+    const s = ls.recordCover;
     cover(ctx, covers[i + 1] ?? null, rightX, y, s, 8);
     const tx = rightX + s + 22;
     const tw = colW - s - 22;
-    font(ctx, 700, 32);
-    text(ctx, ellipsize(r.title, tw, (t) => ctx.measureText(t).width), tx, y + 28, 700, 32, white);
-    font(ctx, 500, 26);
-    text(ctx, ellipsize(r.artist, tw, (t) => ctx.measureText(t).width), tx, y + 60, 500, 26, soft);
+    font(ctx, 700, ls.recordTitle);
+    text(ctx, fit(r.title, tw), tx, y + s * 0.44, 700, ls.recordTitle, white);
+    font(ctx, 500, ls.recordArtist);
+    text(ctx, fit(r.artist, tw), tx, y + s * 0.94, 500, ls.recordArtist, soft);
   });
 
   // Stat strip
-  const statsY = 1690;
-  // Lists end around y=1530; the divider sits between them and the stats.
+  const st = L.stats;
   ctx.fillStyle = "rgba(255,255,255,0.14)";
-  ctx.fillRect(PAD, statsY - 120, W - PAD * 2, 2);
+  ctx.fillRect(PAD, st.dividerY, W - PAD * 2, 2);
   const stats: Array<[string, string]> = [
     [d.unique_records.toLocaleString(), d.unique_records === 1 ? "record" : "records"],
     [d.unique_artists.toLocaleString(), d.unique_artists === 1 ? "artist" : "artists"],
@@ -250,17 +296,18 @@ export function drawWrappedImage(ctx: Ctx, d: WrappedReport, covers: Cover[]) {
   const statW = (W - PAD * 2) / stats.length;
   stats.forEach(([v, l], i) => {
     const x = PAD + i * statW;
-    text(ctx, v, x, statsY, 900, 80, white, -2);
-    text(ctx, l, x, statsY + 46, 600, 30, soft);
+    text(ctx, v, x, st.y, 900, st.valueSize, white, -2);
+    text(ctx, l, x, st.y + st.labelSize * 1.5, 600, st.labelSize, soft);
   });
 
   // Credit
-  font(ctx, 600, 30);
+  const cr = L.credit;
+  font(ctx, 600, cr.size);
   const creditW = ctx.measureText(CREDIT).width;
-  const iconR = 16;
+  const iconR = cr.size * 0.53;
   const startX = (W - (creditW + iconR * 2 + 16)) / 2;
-  vinyl(ctx, startX + iconR, H - 79, iconR);
-  text(ctx, CREDIT, startX + iconR * 2 + 16, H - 68, 600, 30, faint);
+  vinyl(ctx, startX + iconR, H - cr.fromBottom - cr.size * 0.37, iconR);
+  text(ctx, CREDIT, startX + iconR * 2 + 16, H - cr.fromBottom, 600, cr.size, faint);
 }
 
 async function loadCover(blob: Blob | null): Promise<Cover> {
@@ -273,17 +320,21 @@ async function loadCover(blob: Blob | null): Promise<Cover> {
 }
 
 /** Renders the share image to a PNG blob, fetching cover art for the top records. */
-export async function renderWrappedImage(d: WrappedReport, fetchCover: (id: string) => Promise<Blob | null>): Promise<Blob> {
+export async function renderWrappedImage(
+  d: WrappedReport,
+  fetchCover: (id: string) => Promise<Blob | null>,
+  format: ImageFormat = "post",
+): Promise<Blob> {
   const covers = await Promise.all(
     d.top_records.slice(0, 5).map((r) => (r.thumb_url ? fetchCover(r.id).catch(() => null).then(loadCover) : null)),
   );
   if (document.fonts?.ready) await document.fonts.ready;
   const canvas = document.createElement("canvas");
-  canvas.width = IMAGE_WIDTH;
-  canvas.height = IMAGE_HEIGHT;
+  canvas.width = IMAGE_FORMATS[format].width;
+  canvas.height = IMAGE_FORMATS[format].height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas isn't supported in this browser");
-  drawWrappedImage(ctx, d, covers);
+  drawWrappedImage(ctx, d, covers, format);
   return await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't create image"))), "image/png"),
   );

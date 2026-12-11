@@ -1,22 +1,24 @@
 import { useEffect, useState } from "react";
 import { api, type WrappedReport } from "../utils/api";
-import { renderWrappedImage } from "../utils/wrappedImage";
+import { IMAGE_FORMATS, renderWrappedImage, type ImageFormat } from "../utils/wrappedImage";
 
 type State = { status: "rendering" } | { status: "ready"; file: File; url: string } | { status: "error"; message: string };
 
 /** Preview of the Wrapped share image, with Share (where the browser can share files) and Download. */
 export function ShareImageDialog(props: { report: WrappedReport; onClose: () => void }) {
   const { report, onClose } = props;
+  const [format, setFormat] = useState<ImageFormat>("post");
   const [state, setState] = useState<State>({ status: "rendering" });
   const [shareError, setShareError] = useState<string | null>(null);
 
   useEffect(() => {
     let url: string | null = null;
     let cancelled = false;
-    renderWrappedImage(report, (id) => api.recordCover(id))
+    setState({ status: "rendering" });
+    renderWrappedImage(report, (id) => api.recordCover(id), format)
       .then((blob) => {
         if (cancelled) return;
-        const file = new File([blob], `vinyl-spins-wrapped-${report.year}.png`, { type: "image/png" });
+        const file = new File([blob], `vinyl-spins-wrapped-${report.year}-${format}.png`, { type: "image/png" });
         url = URL.createObjectURL(file);
         setState({ status: "ready", file, url });
       })
@@ -27,7 +29,7 @@ export function ShareImageDialog(props: { report: WrappedReport; onClose: () => 
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [report]);
+  }, [report, format]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -69,7 +71,26 @@ export function ShareImageDialog(props: { report: WrappedReport; onClose: () => 
           </button>
         </div>
 
-        <div className="flex aspect-[9/16] max-h-[65vh] w-full items-center justify-center overflow-hidden rounded-xl bg-black/40">
+        <div className="flex w-full rounded-full bg-white/10 p-1 text-sm" role="group" aria-label="Image size">
+          {(Object.keys(IMAGE_FORMATS) as ImageFormat[]).map((f) => (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={f === format}
+              className={`flex-1 rounded-full px-3 py-1.5 font-medium transition-colors ${
+                f === format ? "bg-white text-zinc-900" : "text-zinc-300 hover:text-white"
+              }`}
+              onClick={() => setFormat(f)}
+            >
+              {IMAGE_FORMATS[f].label}
+            </button>
+          ))}
+        </div>
+
+        <div
+          className="flex max-h-[60vh] w-full items-center justify-center overflow-hidden rounded-xl bg-black/40"
+          style={{ aspectRatio: `${IMAGE_FORMATS[format].width} / ${IMAGE_FORMATS[format].height}` }}
+        >
           {state.status === "ready" ? (
             <img src={state.url} alt={`${report.year} Wrapped share image`} className="h-full w-full object-contain" />
           ) : state.status === "error" ? (
@@ -102,7 +123,11 @@ export function ShareImageDialog(props: { report: WrappedReport; onClose: () => 
           ) : null}
         </div>
         {shareError ? <div className="text-sm text-red-300">{shareError}</div> : null}
-        <div className="text-center text-xs text-zinc-400">Sized for stories (1080×1920). Post it anywhere.</div>
+        <div className="text-center text-xs text-zinc-400">
+          {format === "post"
+            ? "1080×1350: fits Instagram and Facebook feeds without cropping."
+            : "1080×1920: full screen for Instagram, TikTok and Snapchat stories."}
+        </div>
       </div>
     </div>
   );
